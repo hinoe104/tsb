@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>タロットスプレッドビルダー — 占い師のための設計アトリエ</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #2c1e52;
+  --bg2:       #221648;
+  --bg3:       #3a2868;
+  --surface:   #4a3480;
+  --accent:    #d4a84b;
+  --accent2:   #f0cc78;
+  --text:      #f2eaff;
+  --text-muted:#b8a8d0;
+  --card-face: #3d2870;
+  --card-bdr:  #d4a84b;
+  --glow:      rgba(212,168,75,0.30);
+}
+
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'Georgia', serif;
+  font-size: 15px;
+  line-height: 1.8;
+  overflow-x: hidden;
+}
+
+/* ── ナビ ── */
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 32px;
+  background: rgba(0,0,0,0.5);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.nav-logo {
+  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+  font-size: 13px;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+}
+.nav-links { display: flex; gap: 24px; }
+.nav-links a {
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  transition: color 0.2s;
+}
+.nav-links a:hover { color: var(--accent2); }
+
+/* ── セクション共通 ── */
+section { padding: 80px 32px; max-width: 960px; margin: 0 auto; }
+.section-label {
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+h2 {
+  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+  font-size: clamp(20px, 3vw, 30px);
+  font-weight: 400;
+  color: var(--text);
+  margin-bottom: 12px;
+  letter-spacing: 0.05em;
+}
+.section-desc {
+  color: var(--text-muted);
+  font-size: 14px;
+  margin-bottom: 32px;
+  max-width: 540px;
+}
+hr.section-rule {
+  border: none;
+  border-top: 1px solid rgba(255,255,255,0.05);
+  margin: 0 32px;
+}
+
+/* ── ヒーロー ── */
+#hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  position: relative;
+  max-width: 100%;
+  padding: 120px 32px 80px;
+  overflow: hidden;
+}
+.hero-glow {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 600px; height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow) 0%, transparent 70%);
+  pointer-events: none;
+  animation: pulse 4s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.6; transform: translate(-50%, -50%) scale(1); }
+  50%       { opacity: 1;   transform: translate(-50%, -50%) scale(1.08); }
+}
+.hero-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 20px;
+  opacity: 0;
+  animation: fadeUp 0.8s 0.2s forwards;
+}
+h1 {
+  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+  font-size: clamp(28px, 5vw, 52px);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  color: var(--text);
+  margin-bottom: 24px;
+  opacity: 0;
+  animation: fadeUp 0.8s 0.4s forwards;
+}
+h1 span { color: var(--accent2); }
+.hero-sub {
+  font-size: 16px;
+  color: var(--text-muted);
+  max-width: 520px;
+  margin: 0 auto 40px;
+  opacity: 0;
+  animation: fadeUp 0.8s 0.6s forwards;
+}
+.hero-cta {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+  opacity: 0;
+  animation: fadeUp 0.8s 0.8s forwards;
+}
+.btn-primary {
+  padding: 12px 32px;
+  background: var(--accent);
+  color: #1a0e38;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  border: none;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn-primary:hover { background: var(--accent2); transform: translateY(-2px); }
+.btn-ghost {
+  padding: 12px 32px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  border: 1px solid rgba(255,255,255,0.15);
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+.hero-cards {
+  margin-top: 64px;
+  opacity: 0;
+  animation: fadeUp 0.8s 1.0s forwards;
+}
+.spread-preview {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.card-preview {
+  width: 54px; height: 90px;
+  border: 1px solid var(--card-bdr);
+  background: var(--card-face);
+  border-radius: 3px;
+  position: relative;
+  box-shadow: 0 0 16px var(--glow);
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+.card-preview::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 1px;
+}
+.card-preview::after {
+  content: attr(data-label);
+  position: absolute;
+  bottom: 6px;
+  left: 0; right: 0;
+  text-align: center;
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+  opacity: 0.8;
+}
+.card-preview:hover { transform: translateY(-8px); box-shadow: 0 12px 32px var(--glow); }
+.card-preview.rotated { transform: rotate(8deg); }
+.card-preview.rotated:hover { transform: rotate(8deg) translateY(-8px); }
+
+/* ── インタラクティブデモ ── */
+#demo { max-width: 100%; padding: 80px 32px; }
+.demo-inner { max-width: 960px; margin: 0 auto; }
+.demo-shell {
+  border: 1px solid rgba(255,255,255,0.08);
+  background: var(--bg2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.demo-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--bg3);
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  flex-wrap: wrap;
+}
+.demo-toolbar span {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+.shape-btn {
+  padding: 4px 12px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  font-family: inherit;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid rgba(255,255,255,0.12);
+  cursor: pointer;
+  border-radius: 2px;
+  transition: all 0.15s;
+}
+.shape-btn:hover { border-color: var(--accent); color: var(--accent); }
+.shape-btn.active { background: var(--accent); color: #1a0e38; border-color: var(--accent); }
+.clear-btn {
+  margin-left: auto;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-family: inherit;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid rgba(255,255,255,0.08);
+  cursor: pointer;
+  border-radius: 2px;
+  transition: all 0.15s;
+}
+.clear-btn:hover { border-color: rgba(255,100,100,0.4); color: rgba(255,140,140,0.8); }
+#canvas-area {
+  position: relative;
+  width: 100%;
+  height: 340px;
+  cursor: crosshair;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(212,168,75,0.05) 0%, transparent 60%),
+    var(--bg2);
+  overflow: hidden;
+  user-select: none;
+}
+.canvas-hint {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.canvas-hint svg { display: block; margin: 0 auto 10px; opacity: 0.3; }
+.canvas-card {
+  position: absolute;
+  width: 54px; height: 90px;
+  border: 1px solid var(--card-bdr);
+  background: var(--card-face);
+  border-radius: 3px;
+  cursor: move;
+  user-select: none;
+  transition: box-shadow 0.2s;
+  transform: translate(-27px, -45px);
+}
+.canvas-card::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 1px;
+}
+.canvas-card .card-num {
+  position: absolute;
+  bottom: 8px;
+  left: 0; right: 0;
+  text-align: center;
+  font-size: 10px;
+  color: var(--accent);
+}
+.canvas-card:hover { box-shadow: 0 0 16px var(--glow); }
+.canvas-card.selected { box-shadow: 0 0 0 2px var(--accent), 0 0 16px var(--glow); }
+.canvas-card.placed {
+  animation: cardDrop 0.25s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+@keyframes cardDrop {
+  0%   { opacity: 0; transform: translate(-27px, -60px) scale(0.85); }
+  100% { opacity: 1; transform: translate(-27px, -45px) scale(1); }
+}
+.card-count {
+  padding: 6px 14px;
+  border-top: 1px solid rgba(255,255,255,0.05);
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.export-hint { font-size: 11px; color: var(--accent); opacity: 0.7; }
+
+/* ── 機能 ── */
+#features { max-width: 960px; margin: 0 auto; padding: 80px 32px; }
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 2px;
+  margin-top: 40px;
+}
+.feature-card {
+  background: var(--bg3);
+  padding: 32px 24px;
+  border: 1px solid rgba(255,255,255,0.05);
+  transition: border-color 0.2s, background 0.2s;
+}
+.feature-card:hover { border-color: rgba(212,168,75,0.3); background: var(--surface); }
+.feature-icon { font-size: 24px; margin-bottom: 16px; display: block; }
+.feature-title { font-size: 14px; letter-spacing: 0.08em; color: var(--text); margin-bottom: 10px; }
+.feature-desc { font-size: 13px; color: var(--text-muted); line-height: 1.7; }
+
+/* ── 思想 ── */
+#philosophy { max-width: 960px; margin: 0 auto; padding: 80px 32px; }
+.philosophy-text {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  margin-top: 40px;
+}
+@media (max-width: 640px) { .philosophy-text { grid-template-columns: 1fr; gap: 32px; } }
+.phil-item { border-left: 1px solid var(--accent); padding-left: 20px; }
+.phil-title { font-size: 13px; letter-spacing: 0.1em; color: var(--accent); margin-bottom: 10px; }
+.phil-body { font-size: 14px; color: var(--text-muted); line-height: 1.9; }
+
+/* ── 仕様 ── */
+#spec { max-width: 960px; margin: 0 auto; padding: 80px 32px; }
+.spec-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin-top: 32px;
+}
+@media (max-width: 600px) { .spec-grid { grid-template-columns: 1fr; } }
+.spec-item {
+  background: var(--bg3);
+  padding: 20px 24px;
+  border: 1px solid rgba(255,255,255,0.05);
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.spec-label {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+  text-transform: uppercase;
+  min-width: 72px;
+  padding-top: 2px;
+}
+.spec-value { font-size: 13px; color: var(--text-muted); line-height: 1.7; }
+
+/* ── CTA ── */
+#cta {
+  text-align: center;
+  padding: 100px 32px;
+  position: relative;
+  overflow: hidden;
+}
+.cta-glow {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 400px; height: 400px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow) 0%, transparent 70%);
+  pointer-events: none;
+}
+#cta h2 { margin-bottom: 16px; }
+.cta-sub { color: var(--text-muted); font-size: 14px; margin-bottom: 36px; }
+.price {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 36px;
+  color: var(--accent2);
+  margin-bottom: 32px;
+  letter-spacing: 0.05em;
+}
+.price small {
+  font-size: 14px;
+  color: var(--text-muted);
+  display: block;
+  margin-top: 4px;
+  letter-spacing: 0.1em;
+}
+.divider { width: 48px; height: 1px; background: var(--accent); margin: 24px auto 0; opacity: 0.5; }
+
+/* ── フッター ── */
+footer {
+  border-top: 1px solid rgba(255,255,255,0.06);
+  padding: 32px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">Tarot Spread Builder</div>
+  <div class="nav-links">
+    <a href="#demo">体験する</a>
+    <a href="#features">機能</a>
+    <a href="#cta">購入</a>
+  </div>
+</nav>
+
+<!-- ヒーロー -->
+<section id="hero">
+  <div class="hero-glow"></div>
+  <p class="hero-eyebrow">For Fortune Tellers</p>
+  <h1>あなただけの<br><span>スプレッドを、設計する。</span></h1>
+  <p class="hero-sub">
+    既製のスプレッドではなく、自分の鑑定スタイルに合った配列を——。<br>
+    インストール不要、サーバー不要。ブラウザだけで動くアトリエ。
+  </p>
+  <div class="hero-cta">
+    <a href="#demo" class="btn-primary">触ってみる</a>
+    <a href="#cta" class="btn-ghost">購入する</a>
+  </div>
+  <div class="hero-cards">
+    <div class="spread-preview">
+      <div class="card-preview" data-label="過去" style="margin-bottom:16px"></div>
+      <div class="card-preview" data-label="現在"></div>
+      <div class="card-preview" data-label="未来" style="margin-bottom:16px"></div>
+      <div class="card-preview rotated" data-label="障害" style="opacity:0.7; margin-bottom:8px"></div>
+      <div class="card-preview" data-label="結果"></div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-rule">
+
+<!-- インタラクティブデモ -->
+<div id="demo">
+  <div class="demo-inner">
+    <p class="section-label">Interactive Demo</p>
+    <h2>実際に触れてみる</h2>
+    <p class="section-desc">
+      キャンバス上をクリックしてカード枠を配置できます。
+      形状ボタンで自動配置も試せます。これが実際のエディタの感触です。
+    </p>
+    <div class="demo-shell">
+      <div class="demo-toolbar">
+        <span>形状から作る：</span>
+        <button class="shape-btn" data-shape="cross">十字</button>
+        <button class="shape-btn" data-shape="circle">円形</button>
+        <button class="shape-btn" data-shape="triangle">三角</button>
+        <button class="shape-btn" data-shape="line">一列</button>
+        <button class="shape-btn" data-shape="diamond">菱形</button>
+        <button class="clear-btn" id="clearBtn">クリア</button>
+      </div>
+      <div id="canvas-area">
+        <div class="canvas-hint" id="canvasHint">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+            <rect x="9" y="5" width="14" height="22" rx="1" stroke="currentColor" stroke-width="1.5"/>
+            <line x1="12" y1="24" x2="20" y2="24" stroke="currentColor" stroke-width="1"/>
+          </svg>
+          クリックでカード枠を配置
+        </div>
+      </div>
+      <div class="card-count">
+        <span id="cardCountText">カード 0 枚</span>
+        <span class="export-hint">実際のツールではPNG出力・データ保存も可能</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="section-rule">
+
+<!-- 機能 -->
+<section id="features">
+  <p class="section-label">Features</p>
+  <h2>できること</h2>
+  <div class="features-grid">
+    <div class="feature-card">
+      <span class="feature-icon">✦</span>
+      <div class="feature-title">自由配置エディタ</div>
+      <div class="feature-desc">キャンバス上をクリックするだけでカード枠を追加。ドラッグで移動、ダブルクリックでポジション名と意味を編集。Ctrl+Z で何度でもやり直せる。</div>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">◈</span>
+      <div class="feature-title">形状ウィザード</div>
+      <div class="feature-desc">十字・円形・階段・菱形・H字など6種類の形状からポジションを自動生成。枚数や間隔をスライダーでリアルタイム調整できる。</div>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">⬡</span>
+      <div class="feature-title">PNG出力</div>
+      <div class="feature-desc">作成したスプレッドをPNGで保存。SNSに投稿できる。</div>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">⟐</span>
+      <div class="feature-title">テスト機能</div>
+      <div class="feature-desc">作ったスプレッドを実際に引いてテストできる。78枚デッキをシャッフルし、正位置・逆位置をランダムに決定して各ポジションに配置する。</div>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">⊙</span>
+      <div class="feature-title">完全ローカル動作</div>
+      <div class="feature-desc">インストール不要。index.html をダブルクリックするだけで起動。データはブラウザのlocalStorageに保存、外部サーバーへの送信は一切ない。</div>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">⇄</span>
+      <div class="feature-title">エクスポート・インポート</div>
+      <div class="feature-desc">全スプレッドをJSONファイルとして書き出し、別のPCや別のブラウザに取り込める。大切なスプレッドのバックアップにも。</div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-rule">
+
+<!-- 思想 -->
+<section id="philosophy">
+  <p class="section-label">Design Philosophy</p>
+  <h2>アトリエとして</h2>
+  <div class="philosophy-text">
+    <div class="phil-item">
+      <div class="phil-title">フローを断ち切らない</div>
+      <div class="phil-body">確認ダイアログを最小化し、自動保存を基本とする。創作の流れを止めるのは、ツールの失敗だ。Ctrl+Z は何度でも機能する。</div>
+    </div>
+    <div class="phil-item">
+      <div class="phil-title">データはすべて手元に</div>
+      <div class="phil-body">スプレッドはクライアントと同じく、あなたの創作物だ。外部サービスに渡す必要はない。JSON書き出しでいつでもバックアップできる。</div>
+    </div>
+    <div class="phil-item">
+      <div class="phil-title">作成したスプレッドをSNSに投稿</div>
+      <div class="phil-body">スプレッドはSNSに投稿して発信しよう。占い師同士の交流の糸口になるはず。</div>
+    </div>
+    <div class="phil-item">
+      <div class="phil-title">占い師のための道具</div>
+      <div class="phil-body">技術的な知識は不要。ダウンロードして、ダブルクリックして、すぐ使える。それだけでいい。</div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-rule">
+
+<!-- 仕様 -->
+<section id="spec">
+  <p class="section-label">Specifications</p>
+  <h2>仕様</h2>
+  <div class="spec-grid">
+    <div class="spec-item">
+      <span class="spec-label">動作環境</span>
+      <span class="spec-value">Google Chrome / Microsoft Edge（最新版）推奨。インターネット接続不要。</span>
+    </div>
+    <div class="spec-item">
+      <span class="spec-label">起動方法</span>
+      <span class="spec-value">index.html をダブルクリック。インストール不要。</span>
+    </div>
+    <div class="spec-item">
+      <span class="spec-label">データ保存</span>
+      <span class="spec-value">ブラウザのlocalStorage。JSONエクスポート・インポートで移行可能。</span>
+    </div>
+    <div class="spec-item">
+      <span class="spec-label">デッキ</span>
+      <span class="spec-value">78枚（大アルカナ22枚、小アルカナ56枚）定義済み。</span>
+    </div>
+    <div class="spec-item">
+      <span class="spec-label">形状プリセット</span>
+      <span class="spec-value">十字・円形・階段（上昇/下降）・菱形・H字。</span>
+    </div>
+    <div class="spec-item">
+      <span class="spec-label">PNG出力</span>
+      <span class="spec-value">ファイル名は"入力したスプレッド名.png"で出力。</span>
+    </div>
+  </div>
+</section>
+
+<hr class="section-rule">
+
+<!-- CTA -->
+<section id="cta">
+  <div class="cta-glow"></div>
+  <p class="section-label">Get It</p>
+  <h2>手元に置く</h2>
+  <p class="cta-sub">一度買えば、ずっと使える。更新も通知も不要。あなたのアトリエとして。</p>
+  <div class="price">
+    ¥ 1,000
+    <small>— Booth にて販売中</small>
+  </div>
+  <div style="display:flex; gap:16px; justify-content:center; flex-wrap:wrap;">
+    <a href="#" class="btn-primary">Booth で購入する</a>
+    <a href="#demo" class="btn-ghost">もう一度触る</a>
+  </div>
+  <div class="divider"></div>
+</section>
+
+<footer>
+  &copy; 2026 Tarot Spread Builder &nbsp;—&nbsp; 占い師のための設計アトリエ
+</footer>
+
+<script>
+const canvasArea = document.getElementById('canvas-area');
+const hint       = document.getElementById('canvasHint');
+const countText  = document.getElementById('cardCountText');
+let cards = [];
+let cardSeq = 0;
+let dragging = null;
+let dragOffset = { x: 0, y: 0 };
+
+function updateCount() {
+  countText.textContent = `カード ${cards.length} 枚`;
+  hint.style.opacity = cards.length > 0 ? '0' : '1';
+}
+
+function createCard(x, y) {
+  cardSeq++;
+  const el = document.createElement('div');
+  el.className = 'canvas-card placed';
+  el.style.left = x + 'px';
+  el.style.top  = y + 'px';
+  const num = document.createElement('span');
+  num.className = 'card-num';
+  num.textContent = cardSeq;
+  el.appendChild(num);
+  el.addEventListener('mousedown', e => startDrag(e, el));
+  el.addEventListener('click', e => { e.stopPropagation(); selectCard(el); });
+  canvasArea.appendChild(el);
+  cards.push(el);
+  updateCount();
+}
+
+function selectCard(el) {
+  document.querySelectorAll('.canvas-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+canvasArea.addEventListener('click', e => {
+  if (e.target !== canvasArea) return;
+  const rect = canvasArea.getBoundingClientRect();
+  createCard(e.clientX - rect.left, e.clientY - rect.top);
+});
+
+function startDrag(e, el) {
+  e.preventDefault();
+  e.stopPropagation();
+  selectCard(el);
+  dragging = el;
+  const rect = canvasArea.getBoundingClientRect();
+  dragOffset.x = e.clientX - rect.left - parseFloat(el.style.left);
+  dragOffset.y = e.clientY - rect.top  - parseFloat(el.style.top);
+}
+document.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const rect = canvasArea.getBoundingClientRect();
+  const nx = Math.max(0, Math.min(rect.width  - 54, e.clientX - rect.left - dragOffset.x));
+  const ny = Math.max(0, Math.min(rect.height - 90, e.clientY - rect.top  - dragOffset.y));
+  dragging.style.left = nx + 'px';
+  dragging.style.top  = ny + 'px';
+});
+document.addEventListener('mouseup', () => { dragging = null; });
+
+document.getElementById('clearBtn').addEventListener('click', () => {
+  canvasArea.querySelectorAll('.canvas-card').forEach(el => el.remove());
+  cards = [];
+  cardSeq = 0;
+  updateCount();
+  document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+});
+
+const SHAPES = {
+  cross:    (w, h) => [
+    [w/2, h/2-100], [w/2-70, h/2], [w/2, h/2], [w/2+70, h/2], [w/2, h/2+100]
+  ],
+  circle:   (w, h) => Array.from({length: 6}, (_, i) => {
+    const a = (i/6)*Math.PI*2 - Math.PI/2;
+    return [w/2 + 100*Math.cos(a), h/2 + 100*Math.sin(a)];
+  }),
+  triangle: (w, h) => [[w/2, h/2-100], [w/2-90, h/2+70], [w/2+90, h/2+70]],
+  line:     (w, h) => Array.from({length: 5}, (_, i) => [w/2-140+i*70, h/2]),
+  diamond:  (w, h) => [
+    [w/2, h/2-100], [w/2-90, h/2], [w/2, h/2], [w/2+90, h/2], [w/2, h/2+100]
+  ],
+};
+
+document.querySelectorAll('.shape-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const fn = SHAPES[btn.dataset.shape];
+    if (!fn) return;
+    canvasArea.querySelectorAll('.canvas-card').forEach(el => el.remove());
+    cards = [];
+    cardSeq = 0;
+    document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const rect = canvasArea.getBoundingClientRect();
+    fn(rect.width, rect.height).forEach(([x, y], i) => {
+      setTimeout(() => createCard(x, y), i * 60);
+    });
+  });
+});
+</script>
+</body>
+</html>
